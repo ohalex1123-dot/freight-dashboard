@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>글로벌 복합 운임 및 물류 트렌드 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container { max-width: 1240px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding: 18px 22px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 14px; margin-bottom: 18px;
+    }
+    header h1 { font-size: 1.35rem; font-weight: 700; }
+    .meta { font-size: 0.85rem; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: 0.15s;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button.primary { background: var(--accent); color: #061320; border-color: var(--accent); }
+    button.primary:hover { filter: brightness(1.08); color: #061320; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 1.45rem; font-weight: 700; margin-bottom: 4px; }
+    .kpi-change { font-size: 0.82rem; font-weight: 600; }
+    .up { color: var(--accent-2); }
+    .down { color: var(--danger); }
+
+    .grid-2 {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 16px; margin-bottom: 18px;
+    }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; margin-bottom: 18px;
+    }
+    .panel-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .panel-title { font-size: 1.05rem; font-weight: 700; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab.active { background: var(--accent); color: #061320; border-color: var(--accent); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; background: rgba(30, 41, 59, 0.45); }
+
+    .sim-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px; margin-bottom: 14px;
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
+    select, input, textarea {
+      width: 100%; background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 0.9rem;
+    }
+    .sim-result {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 14px 16px; border-radius: 10px;
+    }
+    textarea { min-height: 150px; font-family: inherit; margin-top: 10px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--accent-2);
+      color: #052e16; font-weight: 700; padding: 10px 16px; border-radius: 8px;
+      display: none; z-index: 99;
+    }
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      body { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>글로벌 복합 운임 및 물류 트렌드 대시보드</h1>
+        <div class="meta" id="lastUpdated">기준일: 2026-12-12 18:00 KST | 환율: 1,395원/$</div>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="makeNaverBriefing()">네이버 블로그 브리핑 생성</button>
+        <button onclick="downloadCardPng()">요약 카드 PNG 저장</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">SCFI & KCCI 지수 추이</div>
+        </div>
+        <canvas id="scfiChart" height="190"></canvas>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">유럽 트럭 운임 지수 비교 (계약 vs 스팟)</div>
+        </div>
+        <canvas id="euChart" height="190"></canvas>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">한국발 대륙간 평균 운임 (해상 40ft / 항공 kg)</div>
+        <div class="tabs" id="regionTabs">
+          <button class="tab active" data-region="all" onclick="setRegion('all')">전체</button>
+          <button class="tab" data-region="us" onclick="setRegion('us')">미주</button>
+          <button class="tab" data-region="eu" onclick="setRegion('eu')">유럽</button>
+          <button class="tab" data-region="asia" onclick="setRegion('asia')">동남아</button>
+          <button class="tab" data-region="etc" onclick="setRegion('etc')">중동·남미</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>항로</th>
+              <th>해상 40ft (USD)</th>
+              <th>항공 (USD/kg)</th>
+              <th>소요 기간</th>
+              <th>동향 메모</th>
+            </tr>
+          </thead>
+          <tbody id="routeTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">대륙간 운임 견적 시뮬레이터</div>
+      </div>
+      <div class="sim-grid">
+        <div>
+          <label for="simRoute">도착 항로</label>
+          <select id="simRoute" onchange="calcSim()"></select>
+        </div>
+        <div>
+          <label for="simMode">운송 모드</label>
+          <select id="simMode" onchange="calcSim()">
+            <option value="sea40">해상 40ft 컨테이너 (대당)</option>
+            <option value="sea20">해상 20ft 컨테이너 (약 0.78배)</option>
+            <option value="air">항공 화물 (kg 기준)</option>
+          </select>
+        </div>
+        <div>
+          <label for="simQty">수량 (컨테이너 대수 또는 kg)</label>
+          <input type="number" id="simQty" value="1" min="1" onchange="calcSim()" />
+        </div>
+        <div>
+          <label for="simSurcharge">할증/부대비 가산 (%)</label>
+          <input type="number" id="simSurcharge" value="10" min="0" max="100" onchange="calcSim()" />
+        </div>
+      </div>
+      <div class="sim-result">
+        <div>
+          <div class="meta">예상 총 물류비</div>
+          <div style="font-size:1.35rem;font-weight:700;" id="simOutput">$0 (₩0)</div>
+        </div>
+        <button onclick="copySim()">견적 복사</button>
+      </div>
+    </section>
+
+    <section class="panel" id="naverPanel" style="display:none;">
+      <div class="panel-header">
+        <div class="panel-title">네이버 블로그 복붙용 브리핑 초안</div>
+        <button class="primary" onclick="copyBriefing()">본문 복사하기</button>
+      </div>
+      <p class="meta">네이버 블로그 스마트에디터에 붙여넣은 뒤, 저장한 요약 카드 이미지를 함께 올리면 됩니다.</p>
+      <textarea id="naverText"></textarea>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">클립보드에 복사되었습니다.</div>
+
+  <script>
+    const FALLBACK_DATA = {
+      lastUpdated: "2026-12-12 18:00 KST",
+      kpis: {
+        scfi: { label: "상하이컨테이너지수 (SCFI)", value: "3,715.63 pt", change: "+3.03% (전주 대비)", up: true },
+        ccfi: { label: "중국컨테이너지수 (CCFI)", value: "1,528.40 pt", change: "+1.60%", up: true },
+        kcci: { label: "한국컨테이너지수 (KCCI)", value: "2,418.50 pt", change: "+2.91%", up: true },
+        euTruck: { label: "유럽 트럭 운임 (계약 / 스팟)", value: "148.9 / 146.8 pt", change: "성수기 반등세", up: true },
+        fx: { label: "원/달러 환율", value: "1,395.0원", change: "실시간 반영", up: true }
+      },
+      usdKrw: 1395,
+      scfiTrend: {
+        labels: ["26.07", "26.08", "26.09", "26.10", "26.11", "26.12"],
+        scfi: [3190, 3120, 3260, 3410, 3606, 3715.63],
+        kcci: [2110, 2080, 2150, 2240, 2350, 2418.50]
+      },
+      euTrend: {
+        labels: ["25 Q4", "26 Q1", "26 Q2", "26 Q3", "26 Q4"],
+        contract: [142.1, 143.8, 145.2, 147.1, 148.9],
+        spot: [136.4, 134.0, 132.3, 142.3, 146.8]
+      },
+      routes: [
+        { region: "us", name: "한국(부산) → 미서안 (LA/LB)", sea40ft: 4650, airKg: 5.80, transit: "14~16일", note: "연말 물동량 집중 및 PSS 반영" },
+        { region: "us", name: "한국(부산) → 미동안 (NY/SAV)", sea40ft: 5890, airKg: 6.45, transit: "28~32일", note: "우회 운항 여파 및 선복 타이트" },
+        { region: "eu", name: "한국(부산) → 북유럽 (로테르담/함부르크)", sea40ft: 4420, airKg: 5.20, transit: "34~38일", note: "희망봉 우회 지속 및 GRI 인상" },
+        { region: "eu", name: "한국(부산) → 지중해 (바르셀로나/제노아)", sea40ft: 4580, airKg: 5.35, transit: "31~35일", note: "스팟 운임 강세 유지" },
+        { region: "asia", name: "한국(부산/인천) → 동남아 (싱가포르/호치민)", sea40ft: 890, airKg: 2.15, transit: "5~7일", note: "피더선 회전율 영향 소폭 상승" },
+        { region: "etc", name: "한국(부산) → 중동 (제벨알리) / 남미 (산토스)", sea40ft: 5120, airKg: 6.90, transit: "22~42일", note: "남미행 스팟 강세" }
+      ]
+    };
+
+    let state = FALLBACK_DATA;
+    let currentRegion = "all";
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 2000);
+    }
+
+    function renderAll() {
+      const fx = state.usdKrw || 1395;
+      document.getElementById("lastUpdated").textContent =
+        `기준일: ${state.lastUpdated} | 환율: ${fx.toLocaleString()}원/$`;
+
+      const kpiGrid = document.getElementById("kpiGrid");
+      kpiGrid.innerHTML = Object.values(state.kpis).map(k => `
+        <div class="kpi-card">
+          <div class="kpi-label">${k.label}</div>
+          <div class="kpi-value">${k.value}</div>
+          <div class="kpi-change ${k.up ? "up" : "down"}">${k.change}</div>
+        </div>
+      `).join("");
+
+      renderRoutes();
+      populateSimSelect();
+      calcSim();
+    }
+
+    function setRegion(r) {
+      currentRegion = r;
+      document.querySelectorAll("#regionTabs .tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.region === r);
+      });
+      renderRoutes();
+    }
+
+    function renderRoutes() {
+      const filtered = currentRegion === "all"
+        ? state.routes
+        : state.routes.filter(r => r.region === currentRegion);
+
+      document.getElementById("routeTableBody").innerHTML = filtered.map(r => `
+        <tr>
+          <td><strong>${r.name}</strong></td>
+          <td>$${r.sea40ft.toLocaleString()}</td>
+          <td>$${r.airKg.toFixed(2)}</td>
+          <td>${r.transit}</td>
+          <td>${r.note}</td>
+        </tr>
+      `).join("");
+    }
+
+    function populateSimSelect() {
+      const sel = document.getElementById("simRoute");
+      sel.innerHTML = state.routes.map((r, idx) =>
+        `<option value="${idx}">${r.name}</option>`
+      ).join("");
+    }
+
+    function calcSim() {
+      const idx = Number(document.getElementById("simRoute").value || 0);
+      const mode = document.getElementById("simMode").value;
+      const qty = Math.max(1, Number(document.getElementById("simQty").value || 1));
+      const sur = Math.max(0, Number(document.getElementById("simSurcharge").value || 0)) / 100;
+      const fx = state.usdKrw || 1395;
+      const route = state.routes[idx] || state.routes[0];
+
+      let unitUsd = route.sea40ft;
+      if (mode === "sea20") unitUsd = route.sea40ft * 0.78;
+      if (mode === "air") unitUsd = route.airKg;
+
+      const totalUsd = unitUsd * qty * (1 + sur);
+      const totalKrw = Math.round(totalUsd * fx);
+      document.getElementById("simOutput").textContent =
+        `$${totalUsd.toLocaleString(undefined, { maximumFractionDigits: 2 })} (₩${totalKrw.toLocaleString()})`;
+    }
+
+    function copySim() {
+      const txt = document.getElementById("simOutput").textContent;
+      const routeName = document.getElementById("simRoute").selectedOptions[0].text;
+      navigator.clipboard.writeText(`[물류 견적] ${routeName} → ${txt}`);
+      showToast("견적 내용이 복사되었습니다.");
+    }
+
+    function makeNaverBriefing() {
+      const panel = document.getElementById("naverPanel");
+      panel.style.display = "block";
+      const lines = [
+        `[글로벌 해상·유럽 트럭·한국발 운임 브리핑 (${state.lastUpdated})]`,
+        "",
+        `• SCFI: ${state.kpis.scfi.value} (${state.kpis.scfi.change})`,
+        `• KCCI: ${state.kpis.kcci.value} (${state.kpis.kcci.change})`,
+        `• 유럽 트럭 운임: ${state.kpis.euTruck.value}`,
+        `• 원/달러 환율: ${state.kpis.fx.value}`,
+        "",
+        "[한국발 주요 항로 40ft 해상 기준]",
+        ...state.routes.slice(0, 4).map(r => `- ${r.name}: $${r.sea40ft.toLocaleString()} (항공 $${r.airKg.toFixed(2)}/kg)`),
+        "",
+        "※ 상세 차트와 물류비 시뮬레이터는 대시보드에서 확인하세요."
+      ];
+      document.getElementById("naverText").value = lines.join("\n");
+      panel.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function copyBriefing() {
+      navigator.clipboard.writeText(document.getElementById("naverText").value);
+      showToast("네이버 블로그용 본문이 복사되었습니다.");
+    }
+
+    function downloadCardPng() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 600;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 36px sans-serif";
+      ctx.fillText("글로벌 운임 일간 브리핑", 56, 86);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "22px sans-serif";
+      ctx.fillText(`업데이트: ${state.lastUpdated}`, 56, 128);
+
+      const items = Object.values(state.kpis).slice(0, 4);
+      items.forEach((item, i) => {
+        const x = 56 + (i % 2) * 495;
+        const y = 180 + Math.floor(i / 2) * 180;
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(x, y, 470, 150);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "22px sans-serif";
+        ctx.fillText(item.label, x + 24, y + 46);
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 34px sans-serif";
+        ctx.fillText(item.value, x + 24, y + 96);
+
+        ctx.fillStyle = "#22c55e";
+        ctx.font = "20px sans-serif";
+        ctx.fillText(item.change, x + 24, y + 130);
+      });
+
+      const link = document.createElement("a");
+      link.download = "freight-briefing-card.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      showToast("요약 카드 PNG가 저장되었습니다.");
+    }
+
+    function initCharts() {
+      new Chart(document.getElementById("scfiChart"), {
+        type: "line",
+        data: {
+          labels: state.scfiTrend.labels,
+          datasets: [
+            { label: "SCFI", data: state.scfiTrend.scfi, borderColor: "#38bdf8", tension: 0.3 },
+            { label: "KCCI", data: state.scfiTrend.kcci, borderColor: "#22c55e", tension: 0.3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" } },
+            y: { ticks: { color: "#94a3b8" } }
+          }
+        }
+      });
+
+      new Chart(document.getElementById("euChart"), {
+        type: "bar",
+        data: {
+          labels: state.euTrend.labels,
+          datasets: [
+            { label: "계약 운임", data: state.euTrend.contract, backgroundColor: "#38bdf8" },
+            { label: "스팟 운임", data: state.euTrend.spot, backgroundColor: "#f59e0b" }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" } },
+            y: { ticks: { color: "#94a3b8" } }
+          }
+        }
+      });
+    }
+
+    async function boot() {
+      try {
+        const res = await fetch("./data.json?t=" + Date.now());
+        if (res.ok) {
+          const json = await res.json();
+          state = { ...FALLBACK_DATA, ...json };
+        }
+      } catch (_) {}
+      renderAll();
+      initCharts();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
